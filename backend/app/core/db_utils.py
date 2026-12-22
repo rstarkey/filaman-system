@@ -1,25 +1,33 @@
-from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def get_next_available_id(db: AsyncSession, Model) -> int:
-    """Findet die kleinste positive freie ID (Gap-Filling)."""
-    result = await db.execute(select(Model.id).order_by(Model.id))
-    existing_ids = set(result.scalars().all())
-    i = 1
-    while i in existing_ids:
-        i += 1
-    return i
+async def advance_id_sequences(db: AsyncSession) -> None:
+    """Move PostgreSQL id sequences past ids that were inserted explicitly.
 
-
-async def get_next_available_ids(db: AsyncSession, Model, count: int) -> list[int]:
-    """Findet die `count` kleinsten freien IDs (Gap-Filling für Bulk-Operationen)."""
-    result = await db.execute(select(Model.id).order_by(Model.id))
-    existing_ids = set(result.scalars().all())
-    ids: list[int] = []
-    i = 1
-    while len(ids) < count:
-        if i not in existing_ids:
-            ids.append(i)
-        i += 1
-    return ids
+    SQLite and MySQL do this themselves. A sequence never moves back, so the
+    ids of deleted rows are not handed out again.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    statements = await db.scalars(
+        text(
+            """
+            SELECT format(
+                'SELECT setval(%L, max(%I)) FROM %I.%I '
+                'HAVING max(%I) >= (SELECT last_value FROM %s)',
+                sequence, column_name, table_schema, table_name, column_name, sequence
+            )
+            FROM (
+                SELECT *, pg_get_serial_sequence(
+                    format('%I.%I', table_schema, table_name), column_name
+                ) AS sequence
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+            ) AS columns
+            WHERE sequence IS NOT NULL
+            """
+        )
+    )
+    for statement in statements.all():
+        await db.execute(text(statement))
