@@ -1,4 +1,4 @@
-"""Move PostgreSQL id sequences past the existing ids
+"""advance postgres id sequences
 
 The API used to insert spools, filaments and manufacturers with ids it chose
 itself, and backup imports insert every row with its original id. PostgreSQL
@@ -6,19 +6,21 @@ does not advance a sequence for an explicit id, so the next insert that left the
 id to the database (a plugin, for example) failed with a duplicate key. SQLite
 and MySQL advance their counters themselves.
 
-Revision ID: d9f4b2c6e813
+Revision ID: a8c412358892
 Revises: c7e3a9f1d542
-Create Date: 2026-12-21 12:00:00.000000
-"""
+Create Date: 2026-12-21 20:48:18.357359
 
-from collections.abc import Sequence
+"""
+from typing import Sequence, Union
 
 from alembic import op
 
-revision: str = "d9f4b2c6e813"
-down_revision: str | Sequence[str] | None = "c7e3a9f1d542"
-branch_labels: str | Sequence[str] | None = None
-depends_on: str | Sequence[str] | None = None
+
+# revision identifiers, used by Alembic.
+revision: str = 'a8c412358892'
+down_revision: Union[str, Sequence[str], None] = 'c7e3a9f1d542'
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:

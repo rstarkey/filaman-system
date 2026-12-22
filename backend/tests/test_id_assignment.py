@@ -1,4 +1,4 @@
-"""The database assigns ids, so every supported database behaves the same.
+"""New ids come from the database's own counter, so every supported database behaves the same.
 
 Runs on SQLite by default; set TEST_DATABASE_URL for PostgreSQL or MySQL.
 """
@@ -12,10 +12,11 @@ import sqlalchemy as sa
 from alembic.config import Config
 
 from alembic import command
+from app.core.db_utils import get_next_available_id, get_next_available_ids
 from app.models import Filament, Manufacturer, Spool, SpoolStatus
 
 PREVIOUS = "c7e3a9f1d542"
-REVISION = "d9f4b2c6e813"
+REVISION = "a8c412358892"
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
 
@@ -73,6 +74,21 @@ async def test_bulk_create_never_reuses_a_deleted_id(api):
     ids = [spool["id"] for spool in created]
     assert len(set(ids)) == 3
     assert min(ids) > first
+
+
+async def test_helper_ids_and_database_ids_do_not_collide(db_session):
+    """Plugins use both ways to add rows."""
+    ids = await get_next_available_ids(db_session, Manufacturer, 2)
+    ids.append(await get_next_available_id(db_session, Filament))
+    db_session.add_all(Manufacturer(id=i, name=f"helper {i}") for i in ids[:2])
+    await db_session.flush()
+    assigned = Manufacturer(name="assigned")
+    db_session.add(assigned)
+    await db_session.flush()
+
+    assert ids == [1, 2, 1]
+    assert assigned.id == 3
+    assert await get_next_available_id(db_session, Manufacturer) == 4
 
 
 async def test_rows_added_without_the_api_do_not_collide(api, db_session):

@@ -15,6 +15,7 @@ from app.api.v1.printers import (
     _proxy_to_primary,
 )
 from app.core.cache import response_cache
+from app.core.db_utils import get_next_available_id, get_next_available_ids
 from app.api.v1.schemas import PaginatedResponse
 from app.api.v1.schemas_spool import (
     AdjustmentRequest,
@@ -953,7 +954,8 @@ async def create_spool(
     rfid_primary = spool_data.pop("rfid_uid", None)
     rfid_secondary = spool_data.pop("rfid_uid_2", None)
 
-    spool = Spool(**spool_data)
+    next_id = await get_next_available_id(db, Spool)
+    spool = Spool(id=next_id, **spool_data)
     db.add(spool)
     await db.flush()
     if rfid_primary or rfid_secondary:
@@ -1051,11 +1053,17 @@ async def create_spools_bulk(
         rfid_secondary = None
         spool_data["external_id"] = None
 
+    next_ids = await get_next_available_ids(db, Spool, data.quantity)
+    spool_ids = []
     try:
-        created = [Spool(**spool_data) for _ in range(data.quantity)]
-        db.add_all(created)
+        created: list[Spool] = []
+        for i in range(data.quantity):
+            spool = Spool(id=next_ids[i], **spool_data.copy())
+            db.add(spool)
+            created.append(spool)
+            spool_ids.append(next_ids[i])
+
         await db.flush()
-        spool_ids = [spool.id for spool in created]
         if rfid_primary or rfid_secondary:
             await SpoolService(db).set_rfid_uids(
                 created[0], rfid_uid=rfid_primary, rfid_uid_2=rfid_secondary
