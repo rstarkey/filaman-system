@@ -3,6 +3,12 @@ import os
 # Tests must never write log files into the real DATA_DIR.
 os.environ["LOG_TO_FILE"] = "false"
 
+# Set TEST_DATABASE_URL to run database-dependent tests on PostgreSQL or MySQL.
+# Every table in that database is dropped.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+if "TEST_DATABASE_URL" in os.environ:
+    os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
 import asyncio
 
 import pytest
@@ -17,8 +23,6 @@ from app.core.seeds import run_all_seeds
 from app.main import app
 from app.models import Base
 
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
-
 
 @pytest.fixture(scope="session")
 def event_loop():
@@ -29,12 +33,13 @@ def event_loop():
 
 @pytest_asyncio.fixture(scope="function")
 async def db_engine():
-    engine = create_async_engine(
-        TEST_DATABASE_URL,
-        echo=False,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    engine_kwargs = {}
+    if TEST_DATABASE_URL.startswith("sqlite"):
+        engine_kwargs = {
+            "connect_args": {"check_same_thread": False},
+            "poolclass": StaticPool,
+        }
+    engine = create_async_engine(TEST_DATABASE_URL, echo=False, **engine_kwargs)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

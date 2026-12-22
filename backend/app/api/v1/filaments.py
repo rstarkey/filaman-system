@@ -41,7 +41,6 @@ from app.services.spool_deletion import preserve_spool_statistics
 from app.services.spool_metrics import remaining_value_expression, spool_metric_expressions
 from app.services.bambu_idx import clear_bambu_idx_for_filament
 from app.core.config import MANUFACTURER_LOGO_DIR, settings
-from app.core.db_utils import get_next_available_id
 from app.core.fdb_http import fdb_headers
 from app.core.event_bus import event_bus
 from app.api.v1.filamentdb_proxy import fetch_fdb_manufacturer
@@ -209,8 +208,7 @@ async def create_manufacturer(
             },
         )
 
-    next_id = await get_next_available_id(db, Manufacturer)
-    manufacturer = Manufacturer(id=next_id, **data.model_dump())
+    manufacturer = Manufacturer(**data.model_dump())
     db.add(manufacturer)
     await db.commit()
     await db.refresh(manufacturer)
@@ -891,8 +889,7 @@ async def resolve_filament_from_tag(
     )
     manufacturer = manufacturer_result.scalar_one_or_none()
     if manufacturer is None:
-        next_mfr_id = await get_next_available_id(db, Manufacturer)
-        manufacturer = Manufacturer(id=next_mfr_id, name=brand_name)
+        manufacturer = Manufacturer(name=brand_name)
         db.add(manufacturer)
         await db.flush()
         manufacturer_created = True
@@ -944,9 +941,7 @@ async def resolve_filament_from_tag(
         if subtype:
             designation = f"{designation} {subtype}"
 
-        next_filament_id = await get_next_available_id(db, Filament)
         filament = Filament(
-            id=next_filament_id,
             manufacturer_id=manufacturer.id,
             designation=designation,
             material_type=material_type_raw,
@@ -1419,8 +1414,7 @@ async def create_filament(
     # Separate colors from the filament data
     color_entries = data.colors or []
     filament_data = data.model_dump(exclude={"colors"})
-    next_id = await get_next_available_id(db, Filament)
-    filament = Filament(id=next_id, **filament_data)
+    filament = Filament(**filament_data)
     await apply_defaults_to_new_filament(db, filament, manufacturer)
     db.add(filament)
     await db.flush()  # get filament.id

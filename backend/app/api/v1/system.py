@@ -44,6 +44,7 @@ from app.api.v1.printers import (
 from app.core.async_tasks import finish_on_cancel
 from app.core.cache import response_cache
 from app.core.config import settings
+from app.core.db_utils import advance_id_sequences
 from app.core.event_bus import event_bus
 from app.core.fdb_http import load_instance_id
 from app.services import support_service, system_changelog
@@ -2017,6 +2018,7 @@ async def _import_backup_row(
 async def _finish_backup_import(
     db: DBSession, imported: dict[str, int]
 ) -> dict[str, int]:
+    await advance_id_sequences(db)
     if "label_preset_assets" not in imported:
         return imported
 
