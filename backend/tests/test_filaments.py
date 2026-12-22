@@ -36,8 +36,8 @@ async def test_filament_list_token_identifies_the_record_across_id_reuse(auth_cl
     assert "record_token" not in updated
     assert (await client.get(picker_list)).json()["items"][0]["record_token"] == original_token
     assert (await client.delete(path, headers=headers)).status_code == 204
-    replacement = (await client.post("/api/v1/filaments", headers=headers, json=data)).json()
-    assert replacement["id"] == original["id"]
+    # Earlier versions gave the ids of deleted filaments to new ones.
+    await _create_filament(db_session, maker.id, id=original["id"], designation="Same PLA")
     new_token = (await client.get(picker_list)).json()["items"][0]["record_token"]
     assert new_token != original_token
     assert (await client.get(f"{path}?include_record_token=true")).json()["record_token"] == new_token
