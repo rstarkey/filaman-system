@@ -3,7 +3,7 @@ name: Frontend authentication
 on:
   pull_request:
   push:
-    branches: [devel]
+    branches: [devel, 'ci/**']
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-auth.yml'

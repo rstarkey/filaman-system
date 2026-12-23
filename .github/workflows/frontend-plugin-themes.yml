@@ -5,7 +5,7 @@ name: Frontend plugin themes
 on:
   pull_request:
   push:
-    branches: [devel]
+    branches: [devel, 'ci/**']
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-plugin-themes.yml'

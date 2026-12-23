@@ -3,7 +3,7 @@ name: Backend tests
 on:
   pull_request:
   push:
-    branches: [devel]
+    branches: [devel, 'ci/**']
 
 permissions:
   contents: read
